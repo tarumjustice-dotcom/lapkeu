@@ -727,7 +727,7 @@ export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
       <header className="sticky top-0 z-30 px-4 md:px-8 py-3 backdrop-blur-md bg-opacity-95 border-b border-black/[0.04] dark:border-white/[0.05] print:hidden">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <a
-            href="/"
+            href={`${import.meta.env.BASE_URL}`}
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-slate-800 dark:text-slate-100"
           >
             <div className="w-9 h-9 rounded-2xl neu-convex flex items-center justify-center text-orange-500 dark:text-orange-400">
@@ -740,19 +740,19 @@ export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
 
           <nav className="flex items-center gap-5 text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-300">
             <a
-              href="/"
+              href={`${import.meta.env.BASE_URL}`}
               className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
             >
               Beranda
             </a>
             <a
-              href="/dompet.html"
+              href={`${import.meta.env.BASE_URL}dompet.html`}
               className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
             >
               Dompet
             </a>
             <a
-              href="/laporan.html"
+              href={`${import.meta.env.BASE_URL}laporan.html`}
               className="text-orange-600 dark:text-orange-400 underline underline-offset-4 whitespace-nowrap shrink-0"
             >
               Laporan Tabel

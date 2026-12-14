@@ -44,7 +44,7 @@ function DompetStandaloneApp() {
       toggleDarkMode={() => setIsDarkMode((prev) => !prev)}
       isAuthenticated={isAuthenticated}
       onExitPublicMode={() => {
-        window.location.href = '/';
+        window.location.href = `${import.meta.env.BASE_URL}`;
       }}
     />
   );

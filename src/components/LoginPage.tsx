@@ -165,7 +165,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               if (onOpenPublicPage) {
                 onOpenPublicPage();
               } else {
-                window.location.href = '/dompet.html';
+                window.location.href = `${import.meta.env.BASE_URL}dompet.html`;
               }
             }}
             className="neu-btn w-full py-3 px-4 rounded-2xl text-xs font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 flex items-center justify-center gap-2 cursor-pointer"
