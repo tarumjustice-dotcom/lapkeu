@@ -157,37 +157,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
         </form>
 
-        {/* Public View Entry & Standalone HTML Links */}
-        <div className="mt-5 pt-4 border-t border-black/[0.04] dark:border-white/[0.05] space-y-2">
-          {onOpenPublicPage && (
-            <button
-              type="button"
-              onClick={onOpenPublicPage}
-              className="neu-btn w-full py-2.5 px-4 rounded-2xl text-xs font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Eye size={15} />
-              <span>Buka Halaman Publik (Hanya Lihat)</span>
-            </button>
-          )}
-          <div className="grid grid-cols-2 gap-2 text-center">
-            <a
-              href="/dompet.html"
-              className="neu-btn py-2 px-3 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-            >
-              dompet.html
-            </a>
-            <a
-              href="/laporan.html"
-              className="neu-btn py-2 px-3 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-            >
-              laporan.html
-            </a>
-          </div>
+        {/* Single Public View Entry */}
+        <div className="mt-5 pt-4 border-t border-black/[0.04] dark:border-white/[0.05]">
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenPublicPage) {
+                onOpenPublicPage();
+              } else {
+                window.location.href = '/dompet.html';
+              }
+            }}
+            className="neu-btn w-full py-3 px-4 rounded-2xl text-xs font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Eye size={15} />
+            <span>Lihat Keuangan</span>
+          </button>
         </div>
 
         {/* Footer */}
         <div className="mt-4 pt-4 border-t border-black/[0.04] dark:border-white/[0.05] text-center">
-          <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+          <div className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold">
             @2026 - NVY25
           </div>
         </div>

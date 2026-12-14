@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
-import { X, Download, RotateCcw, Trash2, Check, FileSpreadsheet, ShieldAlert, FolderArchive } from 'lucide-react';
+import {
+  X,
+  Download,
+  RotateCcw,
+  Trash2,
+  Check,
+  FileSpreadsheet,
+  ShieldAlert,
+  FolderArchive,
+  UploadCloud,
+  ExternalLink,
+  Loader2,
+} from 'lucide-react';
 import { Transaction } from '../types';
+import { uploadProjectZipToDrive } from '../services/drive';
+import { TARGET_DRIVE_FOLDER_URL } from '../services/sheets';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -19,8 +33,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 }) => {
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [downloadSuccess, setDownloadSuccess] = useState<boolean>(false);
+  const [isUploadingDrive, setIsUploadingDrive] = useState<boolean>(false);
+  const [driveUploadError, setDriveUploadError] = useState<string>('');
+  const [uploadedDriveUrl, setUploadedDriveUrl] = useState<string>('');
 
   if (!isOpen) return null;
+
+  const handleUploadZipToDrive = async () => {
+    setDriveUploadError('');
+    setUploadedDriveUrl('');
+    setIsUploadingDrive(true);
+    try {
+      const result = await uploadProjectZipToDrive();
+      setUploadedDriveUrl(result.webViewLink);
+    } catch (err) {
+      setDriveUploadError(
+        err instanceof Error ? err.message : 'Gagal mengunggah kode proyek ke Google Drive.'
+      );
+    } finally {
+      setIsUploadingDrive(false);
+    }
+  };
 
   const handleExportCSV = () => {
     // Generate CSV content
@@ -109,28 +142,72 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        {/* Section: Download Source Code Project (ZIP) */}
+        {/* Section: Download & Upload Source Code Project (ZIP) */}
         <div className="neu-flat p-4 rounded-2xl space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
               <FolderArchive size={15} className="text-orange-600 dark:text-orange-400" />
-              Download Source Code Proyek (ZIP)
+              Kode Sumber Proyek Lengkap (ZIP)
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-600 dark:text-orange-300 font-semibold">
-              Siap GitHub
+              Lengkap
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Unduh seluruh berkas kode proyek (React + Vite + TypeScript + Tailwind) dalam format ZIP yang bersih untuk diunggah ke GitHub atau dijalankan lokal.
+            Unduh seluruh berkas kode proyek (React + Vite + TypeScript + Tailwind) atau unggah langsung ke folder Google Drive tujuan.
           </p>
-          <a
-            href="/kupit-project.zip"
-            download="keuangan-ident-project.zip"
-            className="neu-btn w-full py-2.5 rounded-xl text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center justify-center gap-1.5 cursor-pointer hover:text-orange-700 transition-colors"
-          >
-            <Download size={15} />
-            <span>Download Project ZIP (60 KB)</span>
-          </a>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a
+              href="/kupit-project.zip"
+              download="keuangan-ident-project.zip"
+              className="neu-btn py-2.5 px-3 rounded-xl text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center justify-center gap-1.5 cursor-pointer hover:text-orange-700 transition-colors"
+            >
+              <Download size={14} />
+              <span>Unduh ZIP</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleUploadZipToDrive}
+              disabled={isUploadingDrive}
+              className="neu-btn-primary py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {isUploadingDrive ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>Mengunggah...</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud size={14} />
+                  <span>Upload ke Drive</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {uploadedDriveUrl && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <Check size={13} />
+                Berhasil diunggah ke Google Drive!
+              </span>
+              <a
+                href={TARGET_DRIVE_FOLDER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline shrink-0"
+              >
+                <span>Buka Folder</span>
+                <ExternalLink size={11} />
+              </a>
+            </div>
+          )}
+
+          {driveUploadError && (
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              {driveUploadError}
+            </div>
+          )}
         </div>
 
         {/* Section 2: Reset / Restore default sample data */}

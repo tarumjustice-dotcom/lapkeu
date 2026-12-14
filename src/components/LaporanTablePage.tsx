@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Wallet,
   Download,
@@ -12,9 +13,12 @@ import {
   X,
   Check,
   Inbox,
+  Table2,
+  HandCoins,
 } from 'lucide-react';
 import {
   Transaction,
+  LoanRecord,
   CategoryItem,
   Squad,
   Member,
@@ -23,14 +27,17 @@ import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
 } from '../types';
+import { LoanReportPage } from './LoanReportPage';
 
 interface LaporanTablePageProps {
   transactions: Transaction[];
+  loans?: LoanRecord[];
   categories: CategoryItem[];
   squads: Squad[];
   members: Member[];
   isDarkMode: boolean;
   toggleDarkMode: () => void;
+  embedded?: boolean;
 }
 
 type SortField = 'date' | 'amount' | 'type' | 'category';
@@ -38,12 +45,15 @@ type SortDirection = 'asc' | 'desc';
 
 export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
   transactions,
+  loans = [],
   categories,
   squads,
   members,
   isDarkMode,
   toggleDarkMode,
+  embedded = false,
 }) => {
+  const [reportTab, setReportTab] = useState<'transaksi' | 'hutang'>('transaksi');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterType, setFilterType] = useState<'all' | 'expense' | 'income'>('all');
   const [selectedSquad, setSelectedSquad] = useState<string>('all');
@@ -204,96 +214,109 @@ export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
     setTimeout(() => setCsvDownloaded(false), 2500);
   };
 
-  return (
-    <div className="min-h-screen pb-16 flex flex-col transition-colors selection:bg-orange-500/20">
-      {/* Top Bar: 3 clean zones */}
-      <header className="sticky top-0 z-30 px-4 md:px-8 py-3 backdrop-blur-md bg-opacity-95 border-b border-black/[0.04] dark:border-white/[0.05] print:hidden">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <a
-            href="/"
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-slate-800 dark:text-slate-100"
+  const content = (
+    <div className="space-y-6">
+      {/* Report Section Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <div className="neu-sunken-sm p-1 rounded-2xl inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setReportTab('transaksi')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+              reportTab === 'transaksi'
+                ? 'neu-btn-primary shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-400'
+            }`}
           >
-            <div className="w-9 h-9 rounded-2xl neu-convex flex items-center justify-center text-orange-500 dark:text-orange-400">
-              <Wallet size={18} className="stroke-[2.5]" />
-            </div>
-            <span className="text-lg font-extrabold tracking-tight">
-              Keuangan Ident
+            <Table2 size={14} />
+            <span>Laporan Transaksi</span>
+            <span
+              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                reportTab === 'transaksi'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {transactions.length}
             </span>
-          </a>
-
-          <nav className="flex items-center gap-5 text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-300">
-            <a
-              href="/"
-              className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
-            >
-              Beranda
-            </a>
-            <a
-              href="/dompet.html"
-              className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
-            >
-              Dompet
-            </a>
-            <a
-              href="/laporan.html"
-              className="text-orange-600 dark:text-orange-400 underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Laporan Tabel
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              className="neu-btn w-9 h-9 rounded-2xl flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
-              title={isDarkMode ? 'Mode Terang' : 'Mode Gelap'}
-            >
-              {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="neu-btn-primary px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {csvDownloaded ? (
-                <>
-                  <Check size={14} />
-                  <span>CSV Tersimpan</span>
-                </>
-              ) : (
-                <>
-                  <Download size={14} />
-                  <span>Unduh CSV</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto w-full px-4 md:px-8 pt-6 space-y-6 flex-1">
-        {/* Page Heading + Print action */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100">
-              Laporan Tabel Seluruh Transaksi
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Rekap lengkap pemasukan dan pengeluaran dalam format tabel siap cetak & ekspor · {members.length} personel terdaftar
-            </p>
-          </div>
+          </button>
 
           <button
             type="button"
-            onClick={() => window.print()}
-            className="neu-btn px-4 py-2 rounded-2xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-orange-600 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto print:hidden whitespace-nowrap shrink-0"
+            onClick={() => setReportTab('hutang')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+              reportTab === 'hutang'
+                ? 'neu-btn-primary shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-400'
+            }`}
           >
-            <Printer size={14} className="text-orange-500" />
-            <span>Cetak Laporan</span>
+            <HandCoins size={14} />
+            <span>Hutang Piutang</span>
+            <span
+              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                reportTab === 'hutang'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {loans.length}
+            </span>
           </button>
         </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {reportTab === 'transaksi' ? (
+          <motion.div
+            key="laporan-transaksi"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="space-y-6"
+          >
+            {/* Page Heading + Print & CSV actions */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100">
+                  Laporan Tabel Seluruh Transaksi
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Rekap lengkap pemasukan dan pengeluaran dalam format tabel siap cetak & ekspor · {members.length} personel terdaftar
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 self-start sm:self-auto print:hidden">
+                {embedded && (
+                  <button
+                    type="button"
+                    onClick={handleExportCSV}
+                    className="neu-btn-primary px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {csvDownloaded ? (
+                      <>
+                        <Check size={14} />
+                        <span>CSV Tersimpan</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download size={14} />
+                        <span>Unduh CSV</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="neu-btn px-4 py-2 rounded-2xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-orange-600 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Printer size={14} className="text-orange-500" />
+                  <span>Cetak Laporan</span>
+                </button>
+              </div>
+            </div>
 
         {/* 4-column Summary Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -639,7 +662,20 @@ export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
             </div>
           )}
         </div>
-      </main>
+
+          </motion.div>
+        ) : (
+          <motion.div
+            key="laporan-hutang"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            <LoanReportPage loans={loans} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Proof Image Lightbox Modal */}
       {previewProofTx && previewProofTx.proofImage && (
@@ -679,9 +715,87 @@ export const LaporanTablePage: React.FC<LaporanTablePageProps> = ({
           </div>
         </div>
       )}
+    </div>
+  );
 
-      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs text-slate-500 dark:text-slate-400 print:hidden">
-        <p>Keuangan Ident · Laporan Tabel Transaksi</p>
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <div className="min-h-screen pb-16 flex flex-col transition-colors selection:bg-orange-500/20">
+      <header className="sticky top-0 z-30 px-4 md:px-8 py-3 backdrop-blur-md bg-opacity-95 border-b border-black/[0.04] dark:border-white/[0.05] print:hidden">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <a
+            href="/"
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-slate-800 dark:text-slate-100"
+          >
+            <div className="w-9 h-9 rounded-2xl neu-convex flex items-center justify-center text-orange-500 dark:text-orange-400">
+              <Wallet size={18} className="stroke-[2.5]" />
+            </div>
+            <span className="text-lg font-extrabold tracking-tight">
+              Keuangan Ident
+            </span>
+          </a>
+
+          <nav className="flex items-center gap-5 text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <a
+              href="/"
+              className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Beranda
+            </a>
+            <a
+              href="/dompet.html"
+              className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              Dompet
+            </a>
+            <a
+              href="/laporan.html"
+              className="text-orange-600 dark:text-orange-400 underline underline-offset-4 whitespace-nowrap shrink-0"
+            >
+              Laporan Tabel
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              className="neu-btn w-9 h-9 rounded-2xl flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
+              title={isDarkMode ? 'Mode Terang' : 'Mode Gelap'}
+            >
+              {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="neu-btn-primary px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {csvDownloaded ? (
+                <>
+                  <Check size={14} />
+                  <span>CSV Tersimpan</span>
+                </>
+              ) : (
+                <>
+                  <Download size={14} />
+                  <span>Unduh CSV</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto w-full px-4 md:px-8 pt-6 space-y-6 flex-1">
+        {content}
+      </main>
+
+      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs font-semibold text-orange-600 dark:text-orange-400 print:hidden">
+        <p>@2026 - NVY25</p>
       </footer>
     </div>
   );

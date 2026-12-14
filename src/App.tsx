@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
 import { TransactionForm } from './components/TransactionForm';
@@ -13,7 +14,7 @@ import { MembersPage } from './components/MembersPage';
 import { ExportModal } from './components/ExportModal';
 import { LoanModal } from './components/LoanModal';
 import { CategoryModal } from './components/CategoryModal';
-import { GmailConfirmModal } from './components/GmailConfirmModal';
+import { WorkspaceSyncModal } from './components/WorkspaceSyncModal';
 import { PublicViewPage } from './components/PublicViewPage';
 import { Transaction, LoanRecord, Squad, Member, CategoryItem } from './types';
 import {
@@ -30,6 +31,7 @@ import {
   sendExpenseNoteToGmail,
   GMAIL_RECIPIENT,
 } from './services/gmail';
+import { appendTransactionToSheet } from './services/sheets';
 import { ArrowLeft } from 'lucide-react';
 import { LoginPage } from './components/LoginPage';
 
@@ -224,14 +226,16 @@ export default function App() {
   const [isLoanModalOpen, setIsLoanModalOpen] = useState<boolean>(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState<boolean>(false);
 
-  // Gmail Workspace Auth & Auto-send Expense Confirmation State
+  // Google Workspace (Sheets & Gmail) Sync Confirmation State
   const [gmailConnected, setGmailConnected] = useState<boolean>(false);
   const [gmailUserEmail, setGmailUserEmail] = useState<string | null>(null);
   const [isGmailAuthenticating, setIsGmailAuthenticating] = useState<boolean>(false);
-  const [pendingEmailTx, setPendingEmailTx] = useState<Omit<Transaction, 'id' | 'createdAt'> | null>(null);
-  const [isSendingGmail, setIsSendingGmail] = useState<boolean>(false);
-  const [gmailSendStatus, setGmailSendStatus] = useState<'idle' | 'success' | 'error'>('idle');
-  const [gmailSendError, setGmailSendError] = useState<string>('');
+  const [pendingWorkspaceTx, setPendingWorkspaceTx] = useState<Transaction | null>(null);
+  const [isSyncingWorkspace, setIsSyncingWorkspace] = useState<boolean>(false);
+  const [workspaceSyncStatus, setWorkspaceSyncStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [workspaceSyncError, setWorkspaceSyncError] = useState<string>('');
+  const [syncedSheetUrl, setSyncedSheetUrl] = useState<string | null>(null);
+  const [syncedGmailSent, setSyncedGmailSent] = useState<boolean>(false);
 
   useEffect(() => {
     const unsubscribe = initAuth(
@@ -249,15 +253,15 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     setIsGmailAuthenticating(true);
-    setGmailSendError('');
+    setWorkspaceSyncError('');
     try {
       const result = await googleSignIn();
       setGmailConnected(true);
       setGmailUserEmail(result.user.email || result.user.displayName || null);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Gagal menghubungkan akun Google untuk Gmail.';
-      setGmailSendError(message);
+        err instanceof Error ? err.message : 'Gagal menghubungkan akun Google untuk Sheets & Gmail.';
+      setWorkspaceSyncError(message);
     } finally {
       setIsGmailAuthenticating(false);
     }
@@ -269,38 +273,64 @@ export default function App() {
     setGmailUserEmail(null);
   };
 
-  const handleExpenseCreatedForEmail = (txData: Omit<Transaction, 'id' | 'createdAt'>) => {
-    setPendingEmailTx(txData);
-    setGmailSendStatus('idle');
-    setGmailSendError('');
-  };
+  const handleConfirmWorkspaceSync = async ({
+    syncToSheet,
+    sendToGmail,
+  }: {
+    syncToSheet: boolean;
+    sendToGmail: boolean;
+  }) => {
+    if (!pendingWorkspaceTx) return;
+    setIsSyncingWorkspace(true);
+    setWorkspaceSyncError('');
+    setSyncedSheetUrl(null);
+    setSyncedGmailSent(false);
 
-  const handleConfirmSendGmail = async () => {
-    if (!pendingEmailTx) return;
-    setIsSendingGmail(true);
-    setGmailSendError('');
     try {
-      await sendExpenseNoteToGmail(pendingEmailTx, GMAIL_RECIPIENT);
-      setGmailSendStatus('success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengirim email.';
-      if (msg === 'SESI_GMAIL_KOSONG' || msg === 'SESI_GMAIL_KEDALUWARSA') {
-        setGmailConnected(false);
-        setGmailSendError('Sesi Google Anda berakhir. Silakan Sign in with Google kembali untuk mengirim email.');
-      } else {
-        setGmailSendError(msg);
+      let sheetUrl: string | null = null;
+      let gmailSent = false;
+
+      if (syncToSheet) {
+        const sheetRes = await appendTransactionToSheet(pendingWorkspaceTx);
+        sheetUrl = sheetRes.spreadsheetUrl;
       }
-      setGmailSendStatus('error');
+
+      if (sendToGmail && pendingWorkspaceTx.type === 'expense') {
+        await sendExpenseNoteToGmail(pendingWorkspaceTx, GMAIL_RECIPIENT);
+        gmailSent = true;
+      }
+
+      setSyncedSheetUrl(sheetUrl);
+      setSyncedGmailSent(gmailSent);
+      setWorkspaceSyncStatus('success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan data ke Google Workspace.';
+      if (
+        msg === 'SESI_GMAIL_KOSONG' ||
+        msg === 'SESI_GMAIL_KEDALUWARSA' ||
+        msg === 'SESI_GOOGLE_KOSONG' ||
+        msg === 'SESI_GOOGLE_KEDALUWARSA'
+      ) {
+        setGmailConnected(false);
+        setWorkspaceSyncError(
+          'Sesi Google Anda berakhir. Silakan Sign in with Google kembali untuk menyimpan ke spreadsheet.'
+        );
+      } else {
+        setWorkspaceSyncError(msg);
+      }
+      setWorkspaceSyncStatus('error');
     } finally {
-      setIsSendingGmail(false);
+      setIsSyncingWorkspace(false);
     }
   };
 
-  const handleCloseGmailModal = () => {
-    if (isSendingGmail) return;
-    setPendingEmailTx(null);
-    setGmailSendStatus('idle');
-    setGmailSendError('');
+  const handleCloseWorkspaceModal = () => {
+    if (isSyncingWorkspace) return;
+    setPendingWorkspaceTx(null);
+    setWorkspaceSyncStatus('idle');
+    setWorkspaceSyncError('');
+    setSyncedSheetUrl(null);
+    setSyncedGmailSent(false);
   };
 
   // Financial calculations
@@ -398,6 +428,11 @@ export default function App() {
         createdAt: Date.now(),
       };
       setTransactions((prev) => [newTx, ...prev]);
+      setPendingWorkspaceTx(newTx);
+      setWorkspaceSyncStatus('idle');
+      setWorkspaceSyncError('');
+      setSyncedSheetUrl(null);
+      setSyncedGmailSent(false);
     }
   };
 
@@ -514,7 +549,6 @@ export default function App() {
         onOpenExportModal={() => setIsExportModalOpen(true)}
         onOpenLoanModal={() => setIsLoanModalOpen(true)}
         onOpenCategoryModal={() => setIsCategoryModalOpen(true)}
-        onOpenPublicPage={enterPublicMode}
         onLogout={handleLogout}
         unpaidLoansCount={unpaidLoansCount}
         gmailConnected={gmailConnected}
@@ -524,111 +558,135 @@ export default function App() {
       />
 
       <main className="max-w-6xl mx-auto w-full px-4 md:px-8 pt-6 space-y-6 flex-1">
-        {/* TAB 1: Halaman Paling Awal (Home Dashboard) */}
-        {activeTab === 'home' && (
-          <HomeDashboard
-            totalIncome={totalIncome}
-            totalExpense={totalExpense}
-            totalBorrowed={totalBorrowed}
-            netBalance={netBalance}
-            incomeCount={incomeCount}
-            expenseCount={expenseCount}
-            unpaidLoansCount={unpaidLoansCount}
-            recentTransactions={transactions}
-            categories={categories}
-            onOpenLoanModal={() => setIsLoanModalOpen(true)}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          {/* TAB 1: Halaman Paling Awal (Home Dashboard) */}
+          {activeTab === 'home' && (
+            <motion.div
+              key="home"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <HomeDashboard
+                totalIncome={totalIncome}
+                totalExpense={totalExpense}
+                totalBorrowed={totalBorrowed}
+                netBalance={netBalance}
+                incomeCount={incomeCount}
+                expenseCount={expenseCount}
+                unpaidLoansCount={unpaidLoansCount}
+                recentTransactions={transactions}
+                categories={categories}
+                onOpenLoanModal={() => setIsLoanModalOpen(true)}
+              />
+            </motion.div>
+          )}
 
-        {/* TAB 2: Halaman Transaksi (Form Input Pengeluaran & Pemasukan + Riwayat) */}
-        {activeTab === 'transactions' && (
-          <div className="space-y-6 animate-fade-in">
-            {/* Context breadcrumb & Back button */}
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setActiveTab('home')}
-                className="neu-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer hover:text-orange-600"
-              >
-                <ArrowLeft size={14} />
-                <span>Kembali ke Beranda</span>
-              </button>
+          {/* TAB 2: Halaman Transaksi (Form Input Pengeluaran & Pemasukan + Riwayat) */}
+          {activeTab === 'transactions' && (
+            <motion.div
+              key="transactions"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-6"
+            >
+              {/* Context breadcrumb & Back button */}
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => setActiveTab('home')}
+                  className="neu-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer hover:text-orange-600"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Kembali ke Beranda</span>
+                </button>
 
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Pencatatan & Riwayat Transaksi
-              </div>
-            </div>
-
-            {/* 2-Column Split: Neumorphic Transaction Form (Left/Top) & Transaction List (Right/Bottom) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: 3D Form Card with Regu & Member Responsible Selectors */}
-              <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-6">
-                <TransactionForm
-                  onSave={handleSaveTransaction}
-                  editingTransaction={editingTransaction}
-                  onCancelEdit={() => setEditingTransaction(null)}
-                  categories={categories}
-                  squads={squads}
-                  members={members}
-                  transactions={transactions}
-                  onOpenAddMember={() => setActiveTab('members')}
-                  onOpenCategoryModal={() => setIsCategoryModalOpen(true)}
-                  gmailConnected={gmailConnected}
-                  gmailUserEmail={gmailUserEmail}
-                  isGmailAuthenticating={isGmailAuthenticating}
-                  onGoogleSignIn={handleGoogleSignIn}
-                  onExpenseCreated={handleExpenseCreatedForEmail}
-                />
+                <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  Pencatatan & Riwayat Transaksi
+                </div>
               </div>
 
-              {/* Right Column: Transaction List with Custom Date Range Filter, Regu Filter, and Member Filter */}
-              <div className="lg:col-span-7 space-y-6">
-                <TransactionList
-                  transactions={transactions}
-                  categories={categories}
-                  squads={squads}
-                  members={members}
-                  initialSquadFilter={initialSquadFilter}
-                  initialMemberFilter={initialMemberFilter}
-                  onEdit={(tx) => {
-                    setEditingTransaction(tx);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onDelete={handleDeleteTransaction}
-                />
+              {/* 2-Column Split: Neumorphic Transaction Form (Left/Top) & Transaction List (Right/Bottom) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Column: 3D Form Card with Regu & Member Responsible Selectors */}
+                <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-6">
+                  <TransactionForm
+                    onSave={handleSaveTransaction}
+                    editingTransaction={editingTransaction}
+                    onCancelEdit={() => setEditingTransaction(null)}
+                    categories={categories}
+                    squads={squads}
+                    members={members}
+                    transactions={transactions}
+                    onOpenAddMember={() => setActiveTab('members')}
+                    onOpenCategoryModal={() => setIsCategoryModalOpen(true)}
+                    gmailConnected={gmailConnected}
+                    gmailUserEmail={gmailUserEmail}
+                    isGmailAuthenticating={isGmailAuthenticating}
+                    onGoogleSignIn={handleGoogleSignIn}
+                  />
+                </div>
+
+                {/* Right Column: Transaction List with Custom Date Range Filter, Regu Filter, and Member Filter */}
+                <div className="lg:col-span-7 space-y-6">
+                  <TransactionList
+                    transactions={transactions}
+                    categories={categories}
+                    squads={squads}
+                    members={members}
+                    initialSquadFilter={initialSquadFilter}
+                    initialMemberFilter={initialMemberFilter}
+                    onEdit={(tx) => {
+                      setEditingTransaction(tx);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onDelete={handleDeleteTransaction}
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Analytics Section: 7-Day Spending Trend & Category Distribution */}
-            <div className="pt-2">
-              <ExpenseAnalytics transactions={transactions} categories={categories} />
-            </div>
-          </div>
-        )}
+              {/* Analytics Section: 7-Day Spending Trend & Category Distribution */}
+              <div className="pt-2">
+                <ExpenseAnalytics transactions={transactions} categories={categories} />
+              </div>
+            </motion.div>
+          )}
 
-        {/* TAB 3: Halaman Regu (3 Regu, masing-masing 3 Anggota & 2 Staf) */}
-        {activeTab === 'members' && (
-          <MembersPage
-            squads={squads}
-            members={members}
-            transactions={transactions}
-            onAddSquad={handleAddSquad}
-            onEditSquad={handleEditSquad}
-            onDeleteSquad={handleDeleteSquad}
-            onAddMember={handleAddMember}
-            onEditMember={handleEditMember}
-            onDeleteMember={handleDeleteMember}
-            onSelectSquadFilter={(squadId) => {
-              setInitialSquadFilter(squadId);
-              setInitialMemberFilter('all');
-              setActiveTab('transactions');
-            }}
-            onSelectMemberFilter={(memberName, squadId) => {
-              setInitialSquadFilter(squadId || 'all');
-              setInitialMemberFilter(memberName);
-              setActiveTab('transactions');
-            }}
-          />
-        )}
+          {/* TAB 3: Halaman Regu (3 Regu, masing-masing 3 Anggota & 2 Staf) */}
+          {activeTab === 'members' && (
+            <motion.div
+              key="members"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <MembersPage
+                squads={squads}
+                members={members}
+                transactions={transactions}
+                onAddSquad={handleAddSquad}
+                onEditSquad={handleEditSquad}
+                onDeleteSquad={handleDeleteSquad}
+                onAddMember={handleAddMember}
+                onEditMember={handleEditMember}
+                onDeleteMember={handleDeleteMember}
+                onSelectSquadFilter={(squadId) => {
+                  setInitialSquadFilter(squadId);
+                  setInitialMemberFilter('all');
+                  setActiveTab('transactions');
+                }}
+                onSelectMemberFilter={(memberName, squadId) => {
+                  setInitialSquadFilter(squadId || 'all');
+                  setInitialMemberFilter(memberName);
+                  setActiveTab('transactions');
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Modals */}
@@ -655,30 +713,33 @@ export default function App() {
         isOpen={isLoanModalOpen}
         onClose={() => setIsLoanModalOpen(false)}
         loans={loans}
+        members={members}
+        squads={squads}
+        onOpenMembers={() => setActiveTab('members')}
         onAddLoan={handleAddLoan}
         onToggleStatus={handleToggleLoanStatus}
         onDeleteLoan={handleDeleteLoan}
       />
 
-      <GmailConfirmModal
-        isOpen={Boolean(pendingEmailTx)}
-        transaction={pendingEmailTx}
-        gmailConnected={gmailConnected}
-        gmailUserEmail={gmailUserEmail}
+      <WorkspaceSyncModal
+        isOpen={Boolean(pendingWorkspaceTx)}
+        transaction={pendingWorkspaceTx}
+        googleConnected={gmailConnected}
+        googleUserEmail={gmailUserEmail}
         isAuthenticating={isGmailAuthenticating}
-        isSending={isSendingGmail}
-        sendStatus={gmailSendStatus}
-        sendError={gmailSendError}
+        isSyncing={isSyncingWorkspace}
+        syncStatus={workspaceSyncStatus}
+        syncError={workspaceSyncError}
+        syncedSheetUrl={syncedSheetUrl}
+        syncedGmailSent={syncedGmailSent}
         onGoogleSignIn={handleGoogleSignIn}
-        onConfirmSend={handleConfirmSendGmail}
-        onClose={handleCloseGmailModal}
+        onConfirmSync={handleConfirmWorkspaceSync}
+        onClose={handleCloseWorkspaceModal}
       />
 
       {/* Footer */}
-      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-        <p>
-          Keuangan Ident · Pelacak Keuangan Harian Sederhana & Taktil
-        </p>
+      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs font-semibold text-orange-600 dark:text-orange-400">
+        <p>@2026 - NVY25</p>
       </footer>
     </div>
   );

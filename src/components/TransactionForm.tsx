@@ -4,7 +4,6 @@ import {
   Calendar,
   Tag,
   FileText,
-  DollarSign,
   X,
   Check,
   Sparkles,
@@ -17,6 +16,7 @@ import {
   Copy,
   Mail,
   CheckCircle2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   Transaction,
@@ -33,6 +33,7 @@ import {
 } from '../types';
 import { CategoryIcon } from './CategoryIcon';
 import { GMAIL_RECIPIENT } from '../services/gmail';
+import { TARGET_SPREADSHEET_TITLE, TARGET_DRIVE_FOLDER_URL } from '../services/sheets';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface TransactionFormProps {
@@ -49,7 +50,6 @@ interface TransactionFormProps {
   gmailUserEmail?: string | null;
   isGmailAuthenticating?: boolean;
   onGoogleSignIn?: () => void;
-  onExpenseCreated?: (transactionData: Omit<Transaction, 'id' | 'createdAt'>) => void;
 }
 
 export const TransactionForm: React.FC<TransactionFormProps> = ({
@@ -66,7 +66,6 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   gmailUserEmail = null,
   isGmailAuthenticating = false,
   onGoogleSignIn,
-  onExpenseCreated,
 }) => {
   const expenseCategories = useMemo(() => {
     const dynamic = categories.filter((c) => c.type === 'expense');
@@ -341,10 +340,6 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
       setProofImage(undefined);
       setShowSuccessToast(true);
       setTimeout(() => setShowSuccessToast(false), 2500);
-
-      if (savedPayload.type === 'expense' && onExpenseCreated) {
-        onExpenseCreated(savedPayload);
-      }
     }
   };
 
@@ -516,7 +511,9 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center justify-between">
             <span className="flex items-center gap-1.5">
-              <DollarSign size={14} className="text-orange-600 dark:text-orange-400" />
+              <span className="text-[11px] font-extrabold font-mono text-orange-600 dark:text-orange-400 select-none">
+                Rp
+              </span>
               Nominal (Rupiah)
             </span>
             {numericAmount > 0 && (
@@ -589,11 +586,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
           <div className="neu-sunken rounded-2xl px-4 py-3 flex items-center gap-2 transition-all focus-within:ring-2 focus-within:ring-orange-500/30">
             <input
               type="text"
-              placeholder={
-                type === 'expense'
-                  ? 'Misal: Nasi Padang rendang, Bensin, Kopi'
-                  : 'Misal: Gaji, Dana proyek, Hasil jualan, Bonus'
-              }
+              placeholder="Keterangan"
               value={note}
               onChange={(e) => {
                 setNote(e.target.value);
@@ -952,18 +945,26 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
           </div>
         )}
 
-        {/* Info Kirim Otomatis ke Gmail saat Catat Pengeluaran */}
-        {!editingTransaction && type === 'expense' && (
-          <div className="neu-sunken-sm p-3.5 rounded-2xl border border-orange-500/20 space-y-2.5">
+        {/* Info Simpan ke Google Sheets (laporan-keuangan-ident) & Gmail */}
+        {!editingTransaction && (
+          <div className="neu-sunken-sm p-3.5 rounded-2xl border border-emerald-500/20 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Mail size={15} className="text-orange-600 dark:text-orange-400 shrink-0" />
+                <FileSpreadsheet size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                    Kirim Catatan ke Gmail
+                    Simpan ke Google Sheets
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    Tujuan: <span className="font-mono font-semibold text-orange-600 dark:text-orange-400">{GMAIL_RECIPIENT}</span>
+                    Spreadsheet:{' '}
+                    <a
+                      href={TARGET_DRIVE_FOLDER_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                    >
+                      {TARGET_SPREADSHEET_TITLE}
+                    </a>
                   </div>
                 </div>
               </div>
@@ -977,13 +978,23 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
             </div>
 
             {gmailConnected ? (
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                Pengirim aktif: <strong className="text-slate-700 dark:text-slate-200 font-mono">{gmailUserEmail || 'Akun Google'}</strong>. Konfirmasi pengiriman email akan tampil otomatis saat Catat Pengeluaran diklik.
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                <div>
+                  Akun aktif: <strong className="text-slate-700 dark:text-slate-200 font-mono">{gmailUserEmail || 'Akun Google'}</strong>. Konfirmasi simpan ke <strong className="font-mono">{TARGET_SPREADSHEET_TITLE}</strong> akan muncul saat tombol catat diklik.
+                </div>
+                {type === 'expense' && (
+                  <div className="flex items-center gap-1 text-[10px] text-orange-600 dark:text-orange-400">
+                    <Mail size={11} className="shrink-0" />
+                    <span>Opsional kirim catatan ke {GMAIL_RECIPIENT}</span>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Hubungkan akun Google agar catatan pengeluaran dapat dikirim ke {GMAIL_RECIPIENT}.
+                  Hubungkan akun Google agar data transaksi dapat dimasukkan ke spreadsheet{' '}
+                  <strong className="font-mono">{TARGET_SPREADSHEET_TITLE}</strong>
+                  {type === 'expense' ? ` serta dikirim ke ${GMAIL_RECIPIENT}` : ''}.
                 </p>
                 {onGoogleSignIn && (
                   <GoogleSignInButton

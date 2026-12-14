@@ -11,7 +11,12 @@ import { Transaction, formatRupiah, formatShortDateIndo } from '../types';
 
 export const GMAIL_RECIPIENT = 'identbekasi@gmail.com';
 
-export const SCOPES = ['https://www.googleapis.com/auth/gmail.send'];
+export const SCOPES = [
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/drive.metadata.readonly',
+  'https://www.googleapis.com/auth/drive.file',
+];
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -51,7 +56,7 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
-      throw new Error('Gagal mendapatkan akses token Gmail dari akun Google Anda.');
+      throw new Error('Gagal mendapatkan akses token Google dari akun Google Anda.');
     }
 
     cachedAccessToken = credential.accessToken;
@@ -63,6 +68,10 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
 
 export const getAccessToken = async (): Promise<string | null> => {
   return cachedAccessToken;
+};
+
+export const invalidateAccessToken = () => {
+  cachedAccessToken = null;
 };
 
 export const logoutGoogle = async () => {

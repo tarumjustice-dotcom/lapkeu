@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import { LaporanTablePage } from './components/LaporanTablePage';
+import { PublicViewPage } from './components/PublicViewPage';
 import {
   SHARED_STORAGE_KEYS,
   loadInitialTheme,
@@ -11,6 +11,9 @@ import {
 function LaporanStandaloneApp() {
   const [data, setData] = useState(() => loadStoredFinanceData());
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => loadInitialTheme());
+  const [isAuthenticated] = useState<boolean>(
+    () => localStorage.getItem('kupit_auth_v1') === 'true'
+  );
 
   useEffect(() => {
     if (isDarkMode) {
@@ -31,13 +34,19 @@ function LaporanStandaloneApp() {
   }, []);
 
   return (
-    <LaporanTablePage
+    <PublicViewPage
       transactions={data.transactions}
-      categories={data.categories}
+      loans={data.loans}
       squads={data.squads}
       members={data.members}
+      categories={data.categories}
       isDarkMode={isDarkMode}
       toggleDarkMode={() => setIsDarkMode((prev) => !prev)}
+      isAuthenticated={isAuthenticated}
+      onExitPublicMode={() => {
+        window.location.href = '/';
+      }}
+      initialPage="laporan"
     />
   );
 }

@@ -1,8 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Wallet,
-  Eye,
   Sun,
   Moon,
   LogIn,
@@ -15,7 +14,6 @@ import {
   Share2,
   Check,
   X,
-  Lock,
   Table2,
 } from 'lucide-react';
 import {
@@ -29,6 +27,7 @@ import {
 } from '../types';
 import { ExpenseAnalytics } from './ExpenseAnalytics';
 import { TransactionList } from './TransactionList';
+import { LaporanTablePage } from './LaporanTablePage';
 
 interface PublicViewPageProps {
   transactions: Transaction[];
@@ -40,6 +39,7 @@ interface PublicViewPageProps {
   toggleDarkMode: () => void;
   isAuthenticated: boolean;
   onExitPublicMode: () => void;
+  initialPage?: 'dompet' | 'laporan';
 }
 
 export const PublicViewPage: React.FC<PublicViewPageProps> = ({
@@ -52,7 +52,9 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
   toggleDarkMode,
   isAuthenticated,
   onExitPublicMode,
+  initialPage = 'dompet',
 }) => {
+  const [activePage, setActivePage] = useState<'dompet' | 'laporan'>(initialPage);
   const [selectedSquadFilter, setSelectedSquadFilter] = useState<string>('all');
   const [isLoanViewOpen, setIsLoanViewOpen] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -169,36 +171,54 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
 
   return (
     <div className="min-h-screen pb-16 flex flex-col transition-colors selection:bg-orange-500/20">
-      {/* Public Read-Only Header */}
-      <header className="sticky top-0 z-30 px-4 md:px-8 py-3 backdrop-blur-md bg-opacity-95 transition-colors border-b border-black/[0.04] dark:border-white/[0.05]">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Brand + Read-Only Badge */}
-          <div className="flex items-center gap-2.5">
+      {/* Public Header with Top Page Switcher */}
+      <header className="sticky top-0 z-30 px-4 md:px-8 py-3 backdrop-blur-md bg-opacity-95 transition-colors border-b border-black/[0.04] dark:border-white/[0.05] print:hidden">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          {/* Brand */}
+          <div className="flex items-center gap-2.5 order-1">
             <div className="w-9 h-9 rounded-2xl neu-convex flex items-center justify-center text-orange-500 dark:text-orange-400">
               <Wallet size={18} className="stroke-[2.5]" />
             </div>
             <div>
-              <h1 className="text-base md:text-xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100 flex flex-wrap items-center gap-2">
-                <span>Keuangan Ident</span>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-300 inline-flex items-center gap-1">
-                  <Eye size={12} />
-                  Halaman Publik · Hanya Lihat
-                </span>
+              <h1 className="text-base md:text-xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100">
+                Keuangan Ident
               </h1>
             </div>
           </div>
 
-          {/* Public Header Actions */}
-          <div className="flex items-center gap-2">
-            <a
-              href="/laporan.html"
-              className="neu-btn px-3 py-2 rounded-2xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-orange-600 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              title="Buka tabel seluruh transaksi"
-            >
-              <Table2 size={14} className="text-orange-500" />
-              <span className="hidden sm:inline">Tabel Laporan</span>
-            </a>
+          {/* Top Page Selector Buttons */}
+          <div className="order-3 lg:order-2 w-full lg:w-auto flex justify-center">
+            <div className="neu-sunken-sm p-1 rounded-2xl flex items-center gap-1 flex-wrap justify-center">
+              <button
+                type="button"
+                onClick={() => setActivePage('dompet')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activePage === 'dompet'
+                    ? 'neu-btn-primary shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-400'
+                }`}
+              >
+                <Wallet size={14} />
+                <span>Dompet</span>
+              </button>
 
+              <button
+                type="button"
+                onClick={() => setActivePage('laporan')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activePage === 'laporan'
+                    ? 'neu-btn-primary shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-400'
+                }`}
+              >
+                <Table2 size={14} />
+                <span>Laporan</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Public Header Actions (Top Right, aligned with title) */}
+          <div className="flex items-center gap-2 order-2 lg:order-3">
             <button
               type="button"
               onClick={handleCopyPublicLink}
@@ -213,7 +233,7 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
               ) : (
                 <>
                   <Share2 size={14} className="text-orange-500" />
-                  <span className="hidden sm:inline">Salin Link Publik</span>
+                  <span className="hidden sm:inline">Salin Link</span>
                 </>
               )}
             </button>
@@ -230,7 +250,7 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
             <button
               type="button"
               onClick={onExitPublicMode}
-              className="neu-btn-primary px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="neu-btn-primary px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isAuthenticated ? (
                 <>
@@ -240,7 +260,7 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
               ) : (
                 <>
                   <LogIn size={14} />
-                  <span>Masuk Admin</span>
+                  <span>Login</span>
                 </>
               )}
             </button>
@@ -248,21 +268,17 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto w-full px-4 md:px-8 pt-6 space-y-6 flex-1 animate-fade-in">
-        {/* Read-Only Notice */}
-        <div className="neu-sunken-sm px-4 py-3 rounded-2xl border border-orange-500/20 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-          <div className="w-8 h-8 rounded-xl neu-convex flex items-center justify-center text-orange-500 shrink-0">
-            <Lock size={15} />
-          </div>
-          <div>
-            <span className="font-bold text-slate-800 dark:text-slate-100">
-              Mode Akses Publik (Hanya Baca)
-            </span>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Anda dapat memantau ringkasan kas, grafik, rekap regu & staf, serta riwayat transaksi beserta foto bukti. Penambahan, pengeditan, dan penghapusan data dinonaktifkan di halaman ini.
-            </p>
-          </div>
-        </div>
+      <main className="max-w-7xl mx-auto w-full px-4 md:px-8 pt-6 flex-1">
+        <AnimatePresence mode="wait">
+          {activePage === 'dompet' ? (
+            <motion.div
+              key="public-dompet"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="space-y-6"
+            >
 
         {/* 4 Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -470,6 +486,28 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
           initialSquadFilter={selectedSquadFilter}
           readOnly={true}
         />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="public-laporan"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
+              <LaporanTablePage
+                transactions={transactions}
+                loans={loans}
+                categories={categories}
+                squads={squads}
+                members={members}
+                isDarkMode={isDarkMode}
+                toggleDarkMode={toggleDarkMode}
+                embedded={true}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Read-Only Loan View Modal */}
@@ -558,8 +596,8 @@ export const PublicViewPage: React.FC<PublicViewPageProps> = ({
         </div>
       )}
 
-      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-        <p>Keuangan Ident · Halaman Publik (Hanya Lihat)</p>
+      <footer className="mt-12 border-t border-black/[0.04] dark:border-white/[0.05] py-6 text-center text-xs font-semibold text-orange-600 dark:text-orange-400 print:hidden">
+        <p>@2026 - NVY25</p>
       </footer>
     </div>
   );

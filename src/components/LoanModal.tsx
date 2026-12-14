@@ -4,19 +4,29 @@ import {
   HandCoins,
   Plus,
   CheckCircle2,
-  Clock,
   Trash2,
   User,
-  DollarSign,
+  Users,
   FileText,
   Calendar,
 } from 'lucide-react';
-import { LoanRecord, LoanType, formatRupiah, formatDateIndo, getTodayDateString } from '../types';
+import {
+  LoanRecord,
+  LoanType,
+  Member,
+  Squad,
+  formatRupiah,
+  formatDateIndo,
+  getTodayDateString,
+} from '../types';
 
 interface LoanModalProps {
   isOpen: boolean;
   onClose: () => void;
   loans: LoanRecord[];
+  members?: Member[];
+  squads?: Squad[];
+  onOpenMembers?: () => void;
   onAddLoan: (loan: Omit<LoanRecord, 'id' | 'createdAt'>) => void;
   onToggleStatus: (id: string) => void;
   onDeleteLoan: (id: string) => void;
@@ -26,11 +36,15 @@ export const LoanModal: React.FC<LoanModalProps> = ({
   isOpen,
   onClose,
   loans,
+  members = [],
+  squads = [],
+  onOpenMembers,
   onAddLoan,
   onToggleStatus,
   onDeleteLoan,
 }) => {
   const [isAdding, setIsAdding] = useState<boolean>(false);
+  const [isMemberPickerOpen, setIsMemberPickerOpen] = useState<boolean>(false);
   const [personName, setPersonName] = useState<string>('');
   const [type, setType] = useState<LoanType>('lent');
   const [amount, setAmount] = useState<string>('');
@@ -89,7 +103,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                Catatan Uang Dipinjam & Pinjaman
+                Catatan Hutang Piutang
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Kelola piutang uang yang dipinjam teman atau utang aktif
@@ -158,7 +172,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                     type === 'lent' ? 'neu-btn text-amber-600 dark:text-amber-400' : 'text-slate-500'
                   }`}
                 >
-                  Uang Kita Dipinjam (Piutang)
+                  Uang Dipinjam (Piutang)
                 </button>
                 <button
                   type="button"
@@ -171,21 +185,105 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                 </button>
               </div>
 
-              {/* Person Name Input */}
-              <div className="neu-sunken rounded-xl px-3 py-2 flex items-center gap-2">
-                <User size={14} className="text-slate-400 shrink-0" />
-                <input
-                  type="text"
-                  placeholder="Nama orang (misal: Rian, Budi, Maya)"
-                  value={personName}
-                  onChange={(e) => setPersonName(e.target.value)}
-                  className="w-full bg-transparent border-none outline-none text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                />
+              {/* Person Name Input + Member Selector Button */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="neu-sunken rounded-xl px-3 py-2 flex items-center gap-2 flex-1">
+                    <User size={14} className="text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      placeholder="Nama orang / anggota"
+                      value={personName}
+                      onChange={(e) => setPersonName(e.target.value)}
+                      className="w-full bg-transparent border-none outline-none text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMemberPickerOpen((prev) => !prev)}
+                    className={`neu-btn px-2.5 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                      isMemberPickerOpen
+                        ? 'neu-btn-active text-orange-600 dark:text-orange-400'
+                        : 'text-orange-600 dark:text-orange-400'
+                    }`}
+                    title="Pilih dari daftar nama anggota"
+                  >
+                    <Users size={13} />
+                    <span>Pilih Anggota</span>
+                  </button>
+                </div>
+
+                {isMemberPickerOpen && (
+                  <div className="neu-sunken-sm p-2.5 rounded-xl space-y-2 border border-orange-500/20 animate-fade-in">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        Pilih Nama Anggota:
+                      </span>
+                      {onOpenMembers && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenMembers();
+                          }}
+                          className="text-orange-600 dark:text-orange-400 hover:underline font-bold cursor-pointer"
+                        >
+                          Kelola Anggota →
+                        </button>
+                      )}
+                    </div>
+
+                    {members.length === 0 ? (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 py-1">
+                        Belum ada daftar anggota tersimpan.
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                        {members.map((m) => {
+                          const squadLabel =
+                            m.squadId === 'staf' || m.memberType === 'staf'
+                              ? 'Staf'
+                              : squads.find((s) => s.id === m.squadId)?.name;
+                          const isSelected = personName.trim() === m.name;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                setPersonName(m.name);
+                                setIsMemberPickerOpen(false);
+                                setError('');
+                              }}
+                              className={`neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'neu-btn-active text-orange-600 dark:text-orange-400 font-bold'
+                                  : 'text-slate-700 dark:text-slate-200 hover:text-orange-600'
+                              }`}
+                            >
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: m.avatarColor || '#f97316' }}
+                              />
+                              <span>{m.name}</span>
+                              {squadLabel && (
+                                <span className="text-[10px] text-slate-400 font-normal">
+                                  ({squadLabel})
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Amount Input */}
               <div className="neu-sunken rounded-xl px-3 py-2 flex items-center gap-2">
-                <DollarSign size={14} className="text-slate-400 shrink-0" />
+                <span className="text-xs font-extrabold font-mono text-slate-500 dark:text-slate-400 select-none shrink-0">
+                  Rp
+                </span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -201,7 +299,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                 <FileText size={14} className="text-slate-400 shrink-0" />
                 <input
                   type="text"
-                  placeholder="Keterangan keperluan (misal: Makan siang, Talangan bensin)"
+                  placeholder="Keterangan"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   className="w-full bg-transparent border-none outline-none text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
